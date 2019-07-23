@@ -1,1 +1,7 @@
 # Welcome to the E-COMMERCE-AND-CANARY-DEPLOYMENT wiki!
+การศึกษาพฤษติกรรม ของ Canary Deployment บน Flagger pipeline
+ผลสรุปโครงงานที่คาดหวัง
+1. สามารถอธิบายของแตกต่างระหว่าง การ Deploy บนเก่า กับ Deploy แบบ Canary deployment มันแตกต่างและดีกว่าอย่างไร
+2. สามารถอธิบายการทำการตั้งค่า Canary deployment แบบที่ ผิดจะเกิดอะไรขึ้น ผิดส่วนไหนบ้าง และหาวิธีแก้อย่างไร
+3. สามารถอธิบายเกี่ยวกับ การรบกวนกัน ระหว่าง version A และ Version B ว่าถ้าเอาขึ้นไปแล้ว มันยังเกิด Downtime อยู่ไหม
+
