@@ -1,3 +1,5 @@
+# Flagger Install on GKE Istio
+![](https://github.com/nitikornchumnankul/E-COMMERCE-AND-CANARY-DEPLOYMENT/blob/master/Resource/flagger-gke-istio.png)
 ## Cloud LB คืออะไร
    cloud load balancer
 ## Ingress Gateway คืออะไร
@@ -64,6 +66,117 @@ kubectl create clusterrolebinding "cluster-admin-$(whoami)" \
 kubectl -n istio-system get svc
 ```
 
+###  Cloud DNS setup
+
+You will need an internet domain and access to the registrar to change the name servers to Google Cloud DNS.
+Create a managed zone named istio in Cloud DNS (replace KTL.com with your domain):
+```
+gcloud dns managed-zones create \
+--dns-name="KTL.com" \
+--description="Istio zone" "istio"
+```
+### Look up your zone's name servers:
+```
+gcloud dns managed-zones describe istio
+
+````
+
+Update your registrar's name server records with the records returned by the above command.
+Wait for the name servers to change (replace example.com with your domain):
+```
+watch dig +short NS example.com
+```
+
+Create a static IP address named istio-gateway using the Istio ingress IP:
+```
+export GATEWAY_IP=$(kubectl -n istio-system get svc/istio-ingressgateway -ojson \
+| jq -r .status.loadBalancer.ingress[0].ip)
+
+gcloud compute addresses create istio-gateway --addresses ${GATEWAY_IP} --region asia-east2
+
+```
+Create the following DNS records:
+```
+DOMAIN="KTL.com"
+
+gcloud dns record-sets transaction start --zone=istio
+
+gcloud dns record-sets transaction add --zone=istio \
+--name="${DOMAIN}" --ttl=300 --type=A ${GATEWAY_IP}
+
+gcloud dns record-sets transaction add --zone=istio \
+--name="www.${DOMAIN}" --ttl=300 --type=A ${GATEWAY_IP}
+
+gcloud dns record-sets transaction add --zone=istio \
+--name="*.${DOMAIN}" --ttl=300 --type=A ${GATEWAY_IP}
+
+gcloud dns record-sets transaction execute --zone istio
+```
+Verify that the wildcard DNS is working :
+```
+watch host KTL.com
+```
+
+##  Install Helm
+
+### Install the Helm command-line tool:
+```
+brew install kubernetes-helm
+```
+### Create a service account and a cluster role binding for Tiller:
+```
+kubectl -n kube-system create sa tiller
+
+kubectl create clusterrolebinding tiller-cluster-rule \
+--clusterrole=cluster-admin \
+--serviceaccount=kube-system:tiller
+```
+### Deploy Tiller in the kube-system namespace:
+```
+helm init --service-account tiller
+```
+You should consider using SSL between Helm and Tiller, for more information on securing your Helm installation see [docs.helm.sh.](https://helm.sh/docs/using_helm/#securing-your-helm-installation)
+
+### Install cert-manager
+Jetstack's [cert-manager](https://github.com/jetstack/cert-manager) is a Kubernetes operator that automatically creates and manages TLS certs issued by Let’s Encrypt.
+You'll be using cert-manager to provision a wildcard certificate for the Istio ingress gateway.
+Install cert-manager's CRDs:
+```
+CERT_REPO=https://raw.githubusercontent.com/jetstack/cert-manager
+kubectl apply -f ${CERT_REPO}/release-0.7/deploy/manifests/00-crds.yaml
+```
+Create the cert-manager namespace and disable resource validation:
+```
+kubectl create namespace cert-manager
+
+kubectl label namespace cert-manager certmanager.k8s.io/disable-validation=true
+```
+## Istio Gateway TLS setup
+![](https://github.com/nitikornchumnankul/E-COMMERCE-AND-CANARY-DEPLOYMENT/blob/master/Resource/istio-cert-manager-gke.png)
+
+### Create a generic Istio Gateway to expose services outside the mesh on HTTPS:
+```
+REPO=https://raw.githubusercontent.com/weaveworks/flagger/master
+
+kubectl apply -f ${REPO}/artifacts/gke/istio-gateway.yaml
+```
+### Create a service account with Cloud DNS admin role (replace my-gcp-project with your project ID):
+
+GCP_PROJECT=your-first-cluster-1
+
+gcloud iam service-accounts create dns-admin \
+--display-name=dns-admin \
+--project=${GCP_PROJECT}
+
+gcloud iam service-accounts keys create ./gcp-dns-admin.json \
+--iam-account=dns-admin@${GCP_PROJECT}.iam.gserviceaccount.com \
+--project=${GCP_PROJECT}
+
+gcloud projects add-iam-policy-binding ${GCP_PROJECT} \
+--member=serviceAccount:dns-admin@${GCP_PROJECT}.iam.gserviceaccount.com \
+--role=roles/dns.admin
+
+
 
 
 
@@ -89,5 +202,6 @@ kubectl -n istio-system get svc
 
    [เพิ่มประสิทธิภาพเว็บและอีเมลด้วย CLOUD DNS](https://www.mailmaster.co.th/blog/detail/%E0%B9%80%E0%B8%9E%E0%B8%B4%E0%B9%88%E0%B8%A1%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%AA%E0%B8%B4%E0%B8%97%E0%B8%98%E0%B8%B4%E0%B8%A0%E0%B8%B2%E0%B8%9E%E0%B9%80%E0%B8%A7%E0%B9%87%E0%B8%9A%E0%B9%81%E0%B8%A5%E0%B8%B0%E0%B8%AD%E0%B8%B5%E0%B9%80%E0%B8%A1%E0%B8%A5%E0%B8%94%E0%B9%89%E0%B8%A7%E0%B8%A2-cloud-dns)
 
-
 [Exploring Istio telemetry and observability](https://banzaicloud.com/blog/istio-telemetry/)
+
+[install brew](https://docs.brew.sh/Homebrew-on-Linux)
