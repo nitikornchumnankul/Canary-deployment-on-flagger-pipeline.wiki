@@ -1,4 +1,4 @@
-# Welcome to the E-COMMERCE-AND-CANARY-DEPLOYMENT wiki!
+# Welcome to the Canary-deployment-on-flagger-pipeline wiki!
 การศึกษาพฤษติกรรม ของ Canary Deployment บน Flagger pipeline
 ผลสรุปโครงงานที่คาดหวัง
 1. สามารถอธิบายของแตกต่างระหว่าง การ Deploy บนเก่า กับ Deploy แบบ Canary deployment มันแตกต่างและดีกว่าอย่างไร
